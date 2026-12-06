@@ -87,9 +87,28 @@ function parseModelSource(text: string, prompt: string): GeneratedApp {
     .replace(/androidx\.compose\.ui\.text\.input\.KeyboardActions/g, "androidx.compose.foundation.text.KeyboardActions");
   return { appName: "تطبيقي الجديد", packageName: "", summary: prompt.trim().replace(/\s+/g, " ").slice(0, 480), mainActivity: source };
 }
+function normalizeComposeKeyboardImports(source: string): string {
+  const keyboardImports: Record<string, string> = {
+    KeyboardOptions: "androidx.compose.foundation.text.KeyboardOptions",
+    KeyboardActions: "androidx.compose.foundation.text.KeyboardActions",
+    KeyboardCapitalization: "androidx.compose.ui.text.input.KeyboardCapitalization",
+    KeyboardType: "androidx.compose.ui.text.input.KeyboardType",
+    ImeAction: "androidx.compose.ui.text.input.ImeAction"
+  };
+  for (const [symbol, qualifiedName] of Object.entries(keyboardImports)) {
+    const correctImport = "import " + qualifiedName;
+    const importPattern = new RegExp("^\\s*import\\s+[A-Za-z0-9_.]+\\." + symbol + "\\s*$", "gm");
+    source = source.replace(importPattern, (line) => line.trim() === correctImport ? line : "");
+    const body = source.split(/\r?\n/).filter((line) => !/^\s*import\s+/.test(line)).join("\n");
+    if (new RegExp("\\b" + symbol + "\\b").test(body) && !source.split(/\r?\n/).some((line) => line.trim() === correctImport)) {
+      source = correctImport + "\n" + source;
+    }
+  }
+  return source;
+}
 function validateGeneratedApp(app: GeneratedApp, expectedPackage: string): void {
   if (app.mainActivity.length > MAX_SOURCE_LENGTH) throw new Error("كود التطبيق الناتج أكبر من الحد المسموح.");
-  let source = app.mainActivity.replace(/^\uFEFF/, "").trim();
+  let source = normalizeComposeKeyboardImports(app.mainActivity.replace(/^\uFEFF/, "").trim());
   if (/\b(GROQ_API_KEY|GEMINI_API_KEY|GH_TOKEN|BUILD_TOKEN|ADMIN_PASSWORD)\b/.test(source)) throw new Error("تم رفض كود يحتوي على مؤشرات لمفاتيح أو أسرار.");
   const fullActivity = /class\s+MainActivity\s*:\s*ComponentActivity\s*\(/.test(source) && /setContent\s*\{/.test(source);
   if (fullActivity) {
@@ -118,7 +137,7 @@ function systemPrompt(packageName: string): string {
     "Output raw Kotlin source only. No JSON, no Markdown fences, no explanations or preamble.",
     "Include additional imports only when necessary; the platform adds the Activity, package and standard imports.",
     "Use basic stable Compose Material 3 elements: Column, Row, Text, Button, OutlinedTextField, Checkbox, Card and LazyColumn.",
-    "You may use KeyboardOptions or KeyboardActions when useful. KeyboardOptions and KeyboardActions belong to androidx.compose.foundation.text; KeyboardType belongs to androidx.compose.ui.text.input. Never qualify KeyboardOptions or KeyboardActions with androidx.compose.ui.text.input.",
+    "You may use KeyboardOptions, KeyboardActions, KeyboardCapitalization, KeyboardType and ImeAction when useful. KeyboardOptions and KeyboardActions belong to androidx.compose.foundation.text. KeyboardCapitalization, KeyboardType and ImeAction belong to androidx.compose.ui.text.input. Use these exact packages for imports.",
     "Implement real local UI state with remember and mutableStateOf. Keep the screen compact and focused on the user's requested features.",
     "Use Arabic labels for Arabic prompts and organize the UI for right-to-left reading.",
     "Do not include secrets, API keys, passwords or tokens.",
