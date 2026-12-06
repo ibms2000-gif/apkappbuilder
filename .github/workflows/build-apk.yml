@@ -119,9 +119,20 @@ jobs:
           imports = [line.strip() for line in source_lines if line.strip().startswith("import ")]
           body_lines = [line for line in source_lines if not line.strip().startswith("import ")]
           # Replace incorrect/legacy imports with the package used by this Compose version.
-          imports = [line for line in imports if not line.endswith(".KeyboardOptions") and not line.endswith(".KeyboardActions")]
+          compose_keyboard_imports = {
+              "KeyboardOptions": "androidx.compose.foundation.text.KeyboardOptions",
+              "KeyboardActions": "androidx.compose.foundation.text.KeyboardActions",
+              "KeyboardCapitalization": "androidx.compose.ui.text.input.KeyboardCapitalization",
+              "KeyboardType": "androidx.compose.ui.text.input.KeyboardType",
+              "ImeAction": "androidx.compose.ui.text.input.ImeAction"
+          }
+          for symbol, qualified_name in compose_keyboard_imports.items():
+              imports = [line for line in imports if not (line.startswith("import ") and re.search(r"\." + re.escape(symbol) + r"$", line))]
           source_body = chr(10).join(body_lines)
           auto_imports = set(imports)
+          for symbol, qualified_name in compose_keyboard_imports.items():
+              if re.search(r"\b" + re.escape(symbol) + r"\b", source_body):
+                  auto_imports.add("import " + qualified_name)
           # Add the standard Compose namespaces so generated screens do not depend on AI remembering imports.
           auto_imports.update({
               "import androidx.compose.foundation.*",
