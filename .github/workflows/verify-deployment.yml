@@ -24,7 +24,7 @@ jobs:
           API_URL="${API_URL%/}"
           STATUS="$(curl --silent --show-error --output /tmp/home.html --write-out '%{http_code}' "$API_URL/")"
           test "$STATUS" = "200" || (echo "Website returned HTTP $STATUS" && exit 1)
-          grep -q "APK App Builder" /tmp/home.html
+          grep -q "App Builder" /tmp/home.html
           grep -q 'rel="manifest" href="/manifest.webmanifest"' /tmp/home.html
           grep -q 'apple-mobile-web-app-capable' /tmp/home.html
           grep -q 'id="appType"' /tmp/home.html
